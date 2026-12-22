@@ -1,0 +1,21 @@
+'use strict';
+const fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');
+const ROOT=path.join(__dirname,'..');
+const raw=fs.readFileSync(path.join(ROOT,'release-source/FahrPilot.fpupdate.json'),'utf8');
+const p=JSON.parse(raw);
+if(p.format!=='fahrpilot-web-update-v1'||p.minUpdater!==2||p.catalogSha256!=='7074298be087b56527a34032cfdc71c85093c9763017e621fa487bf6efbb69f8'||!/^\d{1,4}\.\d{1,3}(?:\.\d{1,3})?$/.test(p.version)||typeof p.html!=='string'||!p.html.includes('src="data/questions.js"')||!p.html.includes('window.parent.FahrPilotUpdates.ready(window);')||!p.html.includes('window.parent.FahrPilotUpdates.open()'))throw Error('Ungültiger Release.');
+const secret=process.env.FAHRPILOT_SIGNING_KEY;
+if(!secret)throw Error('GitHub Actions Secret FAHRPILOT_SIGNING_KEY fehlt.');
+// The public key is pinned in the APK and checked against the supplied secret.
+const privateKey=crypto.createPrivateKey(secret);
+const spki=crypto.createPublicKey(privateKey).export({type:'spki',format:'der'}).toString('base64');
+const expected=fs.readFileSync(path.join(ROOT,'public-key.spki'),'utf8').trim();
+if(spki!==expected)throw Error('Signaturschlüssel passt nicht zum öffentlichen Schlüssel.');
+if(privateKey.asymmetricKeyType!=='rsa'||privateKey.asymmetricKeyDetails.modulusLength<3072)throw Error('RSA-3072-Schlüssel benötigt.');
+const signature=crypto.sign('sha256',Buffer.from(raw,'utf8'),{key:privateKey,padding:crypto.constants.RSA_PKCS1_PADDING}).toString('base64');
+const envelope=JSON.stringify({format:'fahrpilot-signed-update-v1',payload:raw,signature});
+if(Buffer.byteLength(envelope)>384*1024)throw Error('Update zu groß.');
+const out=path.join(ROOT,'_site');fs.mkdirSync(out,{recursive:true});
+fs.writeFileSync(path.join(out,'latest.json'),envelope);
+fs.writeFileSync(path.join(out,'index.html'),'<!doctype html><meta charset="utf-8"><title>FahrPilot Update</title><p>FahrPilot Update '+p.version+'</p>');
+console.log('Signiertes Update '+p.version+' erstellt.');
