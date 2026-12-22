@@ -2,6 +2,7 @@
 const fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');
 const ROOT=path.join(__dirname,'..');
 const raw=fs.readFileSync(path.join(ROOT,'release-source/FahrPilot.fpupdate.json'),'utf8');
+require('./audit-release.cjs').audit(raw);
 const p=JSON.parse(raw);
 if(p.format!=='fahrpilot-web-update-v1'||p.minUpdater!==2||p.catalogSha256!=='7074298be087b56527a34032cfdc71c85093c9763017e621fa487bf6efbb69f8'||!/^\d{1,4}\.\d{1,3}(?:\.\d{1,3})?$/.test(p.version)||typeof p.html!=='string'||!p.html.includes('src="data/questions.js"')||!p.html.includes('window.parent.FahrPilotUpdates.ready(window);')||!p.html.includes('window.parent.FahrPilotUpdates.open()'))throw Error('Ungültiger Release.');
 const secret=process.env.FAHRPILOT_SIGNING_KEY;

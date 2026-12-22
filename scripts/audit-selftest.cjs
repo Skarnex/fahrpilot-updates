@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{audit}=require('./audit-release.cjs');
+const raw=fs.readFileSync(path.join(__dirname,'..','release-source/FahrPilot.fpupdate.json'),'utf8');
+assert(audit(raw).version);
+const p=JSON.parse(raw);
+function reject(mutator){const q=structuredClone(p);mutator(q);assert.throws(()=>audit(JSON.stringify(q)),/Release-Prüfung:/)}
+reject(q=>{q.catalogSha256='wrong'});
+reject(q=>{q.minUpdater=1});
+reject(q=>{q.version='../../bad'});
+reject(q=>{q.extra='unsigned'});
+reject(q=>{q.html=q.html.replace('<script src="data/questions.js">','<script src="https://attacker.invalid/evil.js">')});
+reject(q=>{q.html=q.html.replace('<script>','<script>\nfetch("https://www.f-online.app/at/");')});
+reject(q=>{q.html=q.html.replace('<script>','<script>\neval("bad");')});
+reject(q=>{q.html=q.html.replace('<script>','<script>\nwindow.parent.Capacitor.nativePromise("Other","run",{});')});
+reject(q=>{q.html=q.html.replace('<body>','<body><iframe src="https://attacker.invalid"></iframe>')});
+reject(q=>{q.html=q.html.replace('<script>','<script>\nconst key="-----BEGIN PRIVATE KEY-----";')});
+reject(q=>{q.html=q.html.replace('<script>','<script>\nlocalStorage.clear();')});
+reject(q=>{q.html=q.html.replace('<script>','<script>\nconst bad = ;')});
+reject(q=>{q.html+='x'.repeat(310*1024)});
+console.log('Negativtests bestanden: Katalog, Format, Version, Skriptquelle, Netzwerk, eval, native Bridge, Frame, Schlüssel, Speicher, Syntax und Größe.');
