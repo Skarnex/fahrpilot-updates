@@ -5,6 +5,7 @@ on:
     paths:
       - 'release-source/FahrPilot.fpupdate.json'
       - 'release-source/FahrNext31.fpupdate.json'
+      - 'release-source/FahrNext40.fpupdate.json'
       - '.github/workflows/publish.yml'
       - 'public-key.spki'
       - 'scripts/**'
@@ -24,7 +25,7 @@ jobs:
           persist-credentials: false
       - run: node scripts/audit-release.cjs
       - run: node scripts/audit-selftest.cjs
-      - run: node scripts/audit-v31.cjs && node scripts/audit-v31-selftest.cjs
+      - run: node scripts/audit-v31.cjs && node scripts/audit-v31-selftest.cjs && node scripts/audit-v4.cjs
   sign:
     needs: security-audit
     if: github.repository == 'Skarnex/fahrpilot-updates' && github.ref == 'refs/heads/main'
@@ -37,11 +38,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Audit erneut ausführen
-        run: node scripts/audit-release.cjs && node scripts/audit-selftest.cjs && node scripts/audit-v31.cjs && node scripts/audit-v31-selftest.cjs
+        run: node scripts/audit-release.cjs && node scripts/audit-selftest.cjs && node scripts/audit-v31.cjs && node scripts/audit-v31-selftest.cjs && node scripts/audit-v4.cjs
       - name: Signiertes Update erzeugen
         env:
           FAHRPILOT_SIGNING_KEY: ${{ secrets.FAHRPILOT_SIGNING_KEY }}
-        run: node scripts/sign-release.cjs && node scripts/sign-v31.cjs
+        run: node scripts/sign-release.cjs && node scripts/sign-v31.cjs && node scripts/sign-v4.cjs
       - name: Pages-Artefakt packen
         run: tar --directory _site --dereference --hard-dereference -cvf "$RUNNER_TEMP/artifact.tar" --exclude=.git --exclude=.github .
       # Official upload-artifact v4 pinned directly (no unpinned composite action).
