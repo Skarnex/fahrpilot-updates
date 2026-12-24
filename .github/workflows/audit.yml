@@ -18,3 +18,4 @@ jobs:
           persist-credentials: false
       - run: node scripts/audit-release.cjs
       - run: node scripts/audit-selftest.cjs
+      - run: node scripts/audit-v31.cjs && node scripts/audit-v31-selftest.cjs && node scripts/audit-v41.cjs
