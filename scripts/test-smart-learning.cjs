@@ -1,0 +1,63 @@
+const assert=require('node:assert/strict'), vm=require('node:vm'), fs=require('node:fs');
+const html=JSON.parse(fs.readFileSync(__dirname+'/../release-source/FahrNext41.fpupdate.json','utf8')).html;
+const js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const els=new Map();
+const el=()=>({innerHTML:'',textContent:'',value:'',classList:{add(){},remove(){},toggle(){}},querySelector(){return null},querySelectorAll(){return []},setAttribute(){},addEventListener(){},remove(){},style:{}});
+const doc={getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},querySelectorAll(){return []},querySelector(){return null},documentElement:el(),body:{appendChild(){}},addEventListener(){},createElement:el};
+const modules=['GW','B','A','AM','BE','E','F'];
+const storage=new Map();
+const ctx={console,BUILTIN:[815,816,464,465,...Array.from({length:60},(_,i)=>900000+i)].map((n,i)=>['Testfrage '+n,['Test A','Test B'],[0],'GW',i%3===0?'Überholen – Überholen':'Vorrang – Vorrang',null,'https://www.f-online.app/at/fragenkatalog/frage/'+n+'/']),FN_EXAM_IDS:{815:'GW',816:'GW',464:'GW',465:'GW'},FN_TOPICS:{},FN_MODULES:Object.fromEntries(modules.map(m=>[m,{count:m==='GW'?64:0,installed:m==='GW',bytes:0}])),document:doc,localStorage:{getItem(k){return storage.get(k)||null},setItem(k,v){storage.set(k,v)}},scrollTo(){},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},confirm(){return true}};
+ctx.window=ctx;ctx.parent={document:doc,FahrNextModules:{selection:()=>['GW'],requestedSelection:()=>['GW'],needsSelection:()=>false,currentLanguage:()=>'de',accessStatus:()=>({configured:true})},FahrPilotUpdates:{version:'4.1.6',info:()=>({version:'4.1.6'}),ready(){}}};ctx.assert=assert;ctx.storage=storage;
+vm.createContext(ctx);
+vm.runInContext(js,ctx);
+vm.runInContext(`
+const initialPoints=S.pts,initialStreak=S.streak;
+assert.equal(groupPool().length,62);
+const first=smartPlan();
+assert.equal(new Set(first).size,first.length);
+assert.equal(groupPool().filter(g=>g.some(i=>first.includes(i))).length,20);
+for(const g of groupPool()){
+ const present=g.filter(i=>first.includes(i));assert.ok(!present.length||present.length===g.length);
+ if(present.length>1)assert.equal(first.indexOf(g[1]),first.indexOf(g[0])+1);
+}
+for(const i of first)markLearning(i,"correct");
+const second=smartPlan();
+assert.ok(second.every(i=>!first.includes(i)),"unseen groups must come first");
+assert.equal(S.pts,initialPoints);assert.equal(S.streak,initialStreak);
+const a=second[0],b=second[1];
+markLearning(a,"wrong");markLearning(b,"skipped");
+assert.equal(coverageItem(a).join(","),"1,0,0");
+assert.equal(coverageItem(b).join(","),"0,0,1");
+const summary=coverageSummary(pool());
+assert.equal(summary.seen,first.length+1);assert.equal(summary.mastered,first.length);
+assert.equal(summary.answered,first.length+1);assert.equal(summary.skipped,1);
+// Correctness alone is never used for question selection.
+const randomBefore=Math.random;Math.random=()=>0.5;
+const plan1=smartPlan().join(",");
+for(const row of Object.values(S.learnCoverage.items))row[1]=0;
+assert.equal(smartPlan().join(","),plan1);
+Math.random=randomBefore;
+save();assert.deepEqual(JSON.parse(storage.get("fp_original_v3")).learnCoverage.items[originalId(a)],[1,0,0]);
+learningStatsM();assert.match(A.innerHTML,/Lernstatistik/);assert.match(A.innerHTML,/Fragenabdeckung/);
+smartLearnM();assert.ok(L.smart);assert.equal(L.targeted,false);assert.equal(L,normalLearnRound);
+assert.match(A.innerHTML,/Intelligent lernen/);
+const smart=L;
+learnSearchOpen();learnSearchStart(indexById.get("816"));assert.equal(L.list.length,1);assert.equal(L.targeted,true);
+learnResumeRandom();assert.equal(L,smart);
+learnM();assert.equal(L.smart,false);assert.equal(L.list.length,pool().length);
+home();assert.match(A.innerHTML,/Intelligent lernen/);
+// Real question submission uses existing reward and streak logic plus coverage write.
+L=normalLearnRound=makeLearnRound([indexById.get("815"),indexById.get("816")],false,true);
+const firstId=L.list[0],followId=L.list[1],previous=coverageItem(firstId)[0],previousSkip=coverageItem(followId)[2];
+S.streak=3;L.sel=[1];learnR();document.getElementById("g").onclick();
+assert.equal(L.status.join(","),"wrong,skipped");assert.equal(S.streak,0);
+assert.equal(coverageItem(firstId)[0],previous+1);
+assert.equal(coverageItem(followId)[2],previousSkip+1);
+const oldFollow=coverageItem(followId)[0];
+document.getElementById("g").onclick();assert.equal(L.n,2);assert.equal(coverageItem(followId)[0],oldFollow);
+L=normalLearnRound=makeLearnRound([firstId,followId],false,true);
+L.sel=[0];learnR();document.getElementById("g").onclick();assert.equal(S.streak,0);
+document.getElementById("g").onclick();L.sel=[0];learnR();document.getElementById("g").onclick();assert.equal(S.streak,1);
+assert.equal(L.streakAwarded,true);
+`,ctx);
+console.log("PASS: coverage-first selection, complete groups, no error prioritization, stats persistence, direct search/resume, normal mode, scoring and streak rules.");
