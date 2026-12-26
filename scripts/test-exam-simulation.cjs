@@ -55,7 +55,7 @@ s=session([...pair,...other],false);submit();assert.equal(s.status[0],"wrong");a
 submit([0]);submit([0]);assert.equal(s.fin,true);assert.equal(examHistory[0].simulation,false);
 assert.match(A.innerHTML,/Neuer Test/);
 const markup=compactExamResult({m:"GW",earnedPoints:83,maxPoints:90,n:39,correct:33,skipped:2,pass:true,complete:true});
-assert.match(markup,/92,2\/100 % · 80 % Ziel erreicht/);assert.match(markup,/<div>83\/90 Punkte<\/div>/);
+assert.match(markup,/92\/100 % · 80 % Ziel erreicht/);assert.match(markup,/<div>83\/90 Punkte<\/div>/);
 assert.match(markup,/<div>33\/39 Fragen richtig<\/div>/);assert.match(markup,/2 Folgefrage/);
 assert.equal(compactExamReward({points:83,streak:1}),"+83 Lernpunkte · Serie 1");
 assert.doesNotMatch(compactExamResult({m:"AM",earnedPoints:33,maxPoints:40,n:40,correct:33,skipped:0,pass:true,complete:true}),/Punkte/);
